@@ -836,6 +836,7 @@
   .chip-flow { background:#fff4e0; color:#8a4b00; }
   .chip-flow::before { content:'⏳'; font-size:9px; }
   .chip-grad { background:var(--green-bg-soft); color:var(--green-dark); padding:2px 6px; }
+  .chip-call { background:var(--fill); color:var(--blue); font-weight:600; }
   .chip-more { background:var(--fill); color:var(--text-2); font-weight:600; }
 
   /* Управление колонками выпускников */
@@ -1233,6 +1234,7 @@
   .lm-tr-note { font-size:12.5px; color:var(--text); line-height:1.4; margin-top:2px; white-space:pre-wrap; word-break:break-word; }
   .lm-tr-link { font-size:11px; color:var(--blue); text-decoration:none; word-break:break-all; display:inline-block; margin-top:3px; }
   .lm-tr-link:hover { text-decoration:underline; }
+  .lm-tr-path { font-size:11px; color:var(--text-3); word-break:break-all; display:block; margin-top:3px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
   .lm-tr-actions { display:flex; gap:4px; flex-shrink:0; }
   .lm-tr-btn { width:26px; height:26px; border:none; border-radius:7px; background:var(--surface); color:var(--text-3); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-family:inherit; font-size:12px; transition:background .15s ease, color .15s ease; }
   .lm-tr-btn:hover { background:var(--green-bg-soft); color:var(--green-dark); }
@@ -3662,6 +3664,7 @@ function leadCardEl(lead, clientsMap, perClient, grads, assignOpts) {
   const chips = prods.filter(p => !(leadsView === 'board' && p.id === leadsPipe)).map(p => '<span class="chip chip-product" style="--_c:'+p.color+'">'+escapeHtml(p.short)+'</span>').join('')
     + (lead.flow ? '<span class="chip chip-flow" title="Поток: '+escapeHtml(lead.flow)+'">'+escapeHtml(lead.flow)+'</span>' : '')
     + (channel ? '<span class="chip chip-channel" title="Канал">'+escapeHtml(channel)+'</span>' : '')
+    + (lead.source === 'call' ? '<span class="chip chip-call" title="Карточку завёл агент по записи звонка">из звонка</span>' : '')
     + (isGrad ? '<span class="chip chip-grad" title="Выпускник'+(cohorts.length ? ' · '+escapeHtml(cohorts.join(', ')) : '')+'">Выпускник</span>' : '')
     + (others > 0 ? '<span class="chip chip-more" title="У клиента есть и другие сделки">+'+others+' '+pluralDeals(others)+'</span>' : '')
     + assign;
@@ -4020,6 +4023,13 @@ function lmNormUrl(u) {
   if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return '';
   return 'https://' + v;
 }
+function lmIsVaultPath(u) { return /^vault\//.test(String(u || '').trim()); }
+function lmCopyPath(btn) {
+  const v = btn.getAttribute('data-path') || '';
+  const done = () => toast('Путь скопирован');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done).catch(() => prompt('Путь к файлу', v));
+  else prompt('Путь к файлу', v);
+}
 function lmShortUrl(u) {
   const v = String(u || '').trim().replace(/^https?:\/\//i, '');
   return v.length > 46 ? v.slice(0, 44) + '…' : v;
@@ -4065,7 +4075,22 @@ function renderTranscripts(ctx) {
     return;
   }
   const openSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>';
+  const copySvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
   el.innerHTML = list.map(t => {
+    // Файл звонка в vault второго мозга: показываем путь и копируем его, ссылкой не открываем
+    if (lmIsVaultPath(t.url)) {
+      return '<div class="lm-tr-item">'
+        + '<div class="lm-tr-main">'
+        +   '<div class="lm-tr-date">'+escapeHtml(fmtDateNice(t.date))+'</div>'
+        +   (t.note ? '<div class="lm-tr-note">'+escapeHtml(t.note)+'</div>' : '')
+        +   '<span class="lm-tr-path">'+escapeHtml(t.url)+'</span>'
+        + '</div>'
+        + '<div class="lm-tr-actions">'
+        +   '<button class="lm-tr-btn" title="Скопировать путь к файлу" data-path="'+escapeHtml(t.url)+'" onclick="lmCopyPath(this)">'+copySvg+'</button>'
+        +   '<button class="lm-tr-btn danger" title="Удалить" onclick="deleteTranscript(\''+ctx+'\',\''+t.id+'\')">✕</button>'
+        + '</div>'
+        + '</div>';
+    }
     const href = lmNormUrl(t.url);
     const openBtn = href
       ? '<a class="lm-tr-btn" href="'+escapeHtml(href)+'" target="_blank" rel="noopener" title="Открыть транскрипт">'+openSvg+'</a>'
